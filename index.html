@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuestScript IDE — Compiler & VM Web UI</title>
+  <meta name="description" content="Professional Web IDE for the QuestScript Compiler and Virtual Machine. Visualize lexical analysis, AST, and run the interactive game engine." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600&family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- D3.js for AST visualization -->
+  <script src="d3.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════ TOP BAR ═══════════════════════ -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <div class="logo-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polyline points="16 18 22 12 16 6"/>
+          <polyline points="8 6 2 12 8 18"/>
+        </svg>
+      </div>
+      <span class="logo-text">QuestScript<span class="logo-accent">IDE</span></span>
+      <div class="breadcrumb">
+        <span class="breadcrumb-sep">/</span>
+        <span class="breadcrumb-file">game.adv</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="status-pill" id="status-pill">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Ready</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn btn-secondary" id="btn-stop" disabled title="Stop Process">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+        Stop
+      </button>
+      <button class="btn btn-primary" id="btn-run" title="Compile & Run game.adv">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Run
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════ MAIN LAYOUT ═══════════════════════ -->
+  <main class="workspace" id="workspace">
+
+    <!-- ─── LEFT PANEL ─── -->
+    <section class="panel panel-left" id="panel-left">
+
+      <!-- Tab Bar -->
+      <div class="tab-bar" role="tablist" aria-label="Compiler Views">
+        <button class="tab-btn active" id="tab-logs" role="tab" aria-selected="true" aria-controls="view-logs" data-tab="logs">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Compilation Pipeline
+        </button>
+        <button class="tab-btn" id="tab-ast" role="tab" aria-selected="false" aria-controls="view-ast" data-tab="ast">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><line x1="12" y1="8" x2="5" y2="16"/><line x1="12" y1="8" x2="19" y2="16"/></svg>
+          AST Visualizer
+        </button>
+      </div>
+
+      <!-- View: Compiler Logs -->
+      <div class="tab-view active" id="view-logs" role="tabpanel" aria-labelledby="tab-logs">
+        <div class="log-toolbar">
+          <span class="log-label">
+            <span class="log-label-dot phase1-dot"></span>
+            <span id="log-phase-indicator">Waiting for compilation…</span>
+          </span>
+          <button class="icon-btn" id="btn-clear-logs" title="Clear Logs">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+        <div class="log-output" id="log-output" aria-live="polite" aria-label="Compiler output">
+          <div class="log-placeholder">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.3"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+            <p>Hit <kbd>Run</kbd> to start the compiler.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- View: AST -->
+      <div class="tab-view" id="view-ast" role="tabpanel" aria-labelledby="tab-ast" hidden>
+        <div class="ast-toolbar">
+          <span class="ast-legend">
+            <span class="legend-item"><span class="legend-dot root-node-color"></span>Program</span>
+            <span class="legend-item"><span class="legend-dot decl-node-color"></span>Declarations</span>
+            <span class="legend-item"><span class="legend-dot scene-node-color"></span>Scenes</span>
+            <span class="legend-item"><span class="legend-dot stmt-node-color"></span>Statements</span>
+          </span>
+          <div class="ast-controls">
+            <button class="icon-btn" id="btn-zoom-in" title="Zoom In">+</button>
+            <button class="icon-btn" id="btn-zoom-out" title="Zoom Out">−</button>
+            <button class="icon-btn" id="btn-zoom-reset" title="Reset View">⟳</button>
+          </div>
+        </div>
+        <div class="ast-canvas-wrapper" id="ast-canvas-wrapper">
+          <svg id="ast-svg" width="100%" height="100%"></svg>
+          <div class="ast-placeholder" id="ast-placeholder">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.35"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><line x1="12" y1="8" x2="5" y2="16"/><line x1="12" y1="8" x2="19" y2="16"/></svg>
+            <p>AST will render after compilation.</p>
+          </div>
+        </div>
+
+        <!-- Tooltip -->
+        <div class="ast-tooltip" id="ast-tooltip" role="tooltip" hidden></div>
+      </div>
+
+    </section>
+
+    <!-- ─── RESIZE HANDLE ─── -->
+    <div class="resize-handle" id="resize-handle" aria-hidden="true"></div>
+
+    <!-- ─── RIGHT PANEL — GAME ENGINE ─── -->
+    <section class="panel panel-right" id="panel-right">
+      <div class="game-header">
+        <div class="game-header-title">
+          <span class="game-icon">🎮</span>
+          <span>QuestScript Engine</span>
+        </div>
+        <div class="game-header-badge" id="game-badge">IDLE</div>
+      </div>
+
+      <div class="game-output-wrapper">
+        <div class="game-output" id="game-output" aria-live="polite" aria-label="Game output">
+          <div class="game-welcome">
+            <div class="game-welcome-logo">
+              <div class="welcome-glyph">Q</div>
+            </div>
+            <h2 class="game-welcome-title">QuestScript VM</h2>
+            <p class="game-welcome-sub">Your text adventure awaits.</p>
+            <p class="game-welcome-hint">Press <kbd>Run</kbd> in the toolbar to compile and launch <code>game.adv</code>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prompt area -->
+      <div class="game-input-area" id="game-input-area">
+        <span class="prompt-arrow">❯</span>
+        <input
+          type="text"
+          id="game-input"
+          class="game-input"
+          placeholder="Type your choice and press Enter…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Game input"
+          disabled
+        />
+        <button class="btn btn-send" id="btn-send" disabled title="Send">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+
+      <!-- Game status bar -->
+      <div class="game-statusbar">
+        <span id="game-status-left">No session</span>
+        <span id="game-status-right">game.adv</span>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
